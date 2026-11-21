@@ -21,6 +21,7 @@ use bevy::shader::load_shader_library;
 
 pub use apply::{ActiveBake, scene_buffers, scene_slots, take_scene_buffers};
 pub use bake_features::bake_features;
+pub(crate) use features::primitive_index_missing;
 pub use features::primitive_index_supported;
 pub use layout::{BakedBuffers, BufferBuilder, Receiver, ReceiverInput, SceneInput};
 pub use loader::{DynLightBakeLoader, DynLightBakeLoaderError};
