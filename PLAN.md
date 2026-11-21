@@ -843,6 +843,11 @@ Sizes: S ≈ days, M ≈ 1–2 weeks, L ≈ 2–4 weeks.
   - No format change; `FORMAT_VERSION` stays 6.
   - Measured (`examples/bake_load_memory.rs`, a 400 MB unpacked synthetic bake of 100 meshes, headless, peak RSS from `/usr/bin/time -l`, macOS): 1573 MB before, 1089 MB after; the apply frame 45 → 23 ms. Headless, the render-world-only upload shows no saving, since no renderer takes the copy.
   - Tests: streamed and whole-buffer reads agree, also through a reader that yields 7 bytes at a time, and report the same errors on corrupt files; taking the buffers matches building them; a taken scene can't be encoded or have its buffers built; a loaded bake equals a freshly baked one with its triangles taken (`tests/bake_ecs.rs`).
+- **External materials, 2026-11-21:** a material that is not a `DynLitMaterial` (Cart Crashers' `ExtendedMaterial<StandardMaterial, Stylized>`, whose extension uses bindings 100–110) can be lit by realtime `DynamicLight`s.
+  - Shader def `DYNLIGHT_EXTERNAL` moves every scene-wide binding n (20–32) to 100 + n (120–132) in `bindings.wesl`, `baked_data.wesl`, `clusters.wesl`, `vsm.wesl` and `sun_vsm.wesl`, and drops the material's own bindings 0–10 and the `material` uniform. Without it nothing changes. `surface_light` takes what it needs (`SurfaceInput`, `Shading`) as arguments, so a fragment calls it with no DynLit state.
+  - `surface/external.rs`: `DynLightBindings` (the default handles) and a documented field block to copy, because `#[derive(AsBindGroup)]` can't nest a struct; `SCENE_BINDINGS`; `external_shader_defs()`, built by the same `lit_shader_defs` as `DynLitMaterial::specialize`; `ExternalLightingPlugin<M>`, which runs the unbaked-mesh feature report and the shared-array rebind for `M`.
+  - Not supported: baking for external materials, a material's own reflection cube.
+  - Tests: the lighting modules compile with and without the def, the bindings sit at 120–132 (20–32 without) and match `SCENE_BINDINGS` and the example's field block. Example: `external_material`.
 
 ## 15. Testing
 
