@@ -9,6 +9,7 @@ mod bake_features;
 mod features;
 pub mod layout;
 mod loader;
+pub mod merge;
 pub mod mirror;
 #[cfg(test)]
 pub(crate) mod shader_tests;
@@ -21,13 +22,15 @@ use bevy::shader::load_shader_library;
 
 pub use apply::{ActiveBake, scene_buffers, scene_slots, take_scene_buffers};
 pub use bake_features::bake_features;
+pub(crate) use features::primitive_index_missing;
 pub use features::primitive_index_supported;
 pub use layout::{BakedBuffers, BufferBuilder, Receiver, ReceiverInput, SceneInput};
 pub use loader::{DynLightBakeLoader, DynLightBakeLoaderError};
+pub use merge::{MergeError, MergePart, accepts_merge, merge_receivers};
 pub use systems::{AppliedBake, BAKED_AUX, BAKED_TRIANGLES, BakedReceiver};
 pub use triangle_ids::{
-    ATTRIBUTE_TRIANGLE_ID, TRIANGLE_ID_LOCATION, accepts_triangle_ids, add_triangle_ids,
-    has_triangle_ids,
+    ATTRIBUTE_RECEIVER, ATTRIBUTE_TRIANGLE_ID, RECEIVER_LOCATION, TRIANGLE_ID_LOCATION,
+    accepts_triangle_ids, add_triangle_ids, has_triangle_ids, triangle_ids_wanted,
 };
 
 use crate::bake::{BakeSystems, DynLightBake};

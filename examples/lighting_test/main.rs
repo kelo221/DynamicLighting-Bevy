@@ -11,8 +11,9 @@
 //! add `--screenshot screenshots/lighting_test.png` to save the last frames as an image,
 //! `--camera x,y,z,target_x,target_y,target_z` to hold the camera still, and `--gizmos` to
 //! outline every light's radius. `--capture path.png` saves a still frame for the visual
-//! baselines (see `support/capture.rs`). `--single-threaded` adds
-//! `SingleThreadedSchedulesPlugin`.
+//! baselines (see `support/capture.rs`). `--merge` merges the baked meshes of each material into
+//! one mesh once the bake is applied (with `--triangle-ids`, through the fallback).
+//! `--single-threaded` adds `SingleThreadedSchedulesPlugin`.
 
 mod bake;
 #[path = "../support/baking.rs"]
@@ -23,6 +24,7 @@ mod debug;
 mod fixtures;
 #[path = "../support/lightmap_uvs.rs"]
 mod lightmap_uvs;
+mod merge;
 #[path = "../support/orbit.rs"]
 mod orbit;
 mod player;
@@ -76,6 +78,7 @@ fn main() -> AppExit {
         bake::plugin,
         capture::plugin,
         debug::plugin,
+        merge::plugin,
         orbit::plugin,
         player::plugin,
     ))

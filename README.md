@@ -377,7 +377,7 @@ Desktop Vulkan, Direct3D 12 and Metal, and WebGPU in the browser. WebGL2 is not 
 
 | Example | What it shows |
 |---|---|
-| `cargo run --example lighting_test` | Every light type, effect, shimmer, a cookie, fog volumes and bounce light, a fluorescent ceiling panel with a fog shaft and soft baked shadows, a wall tube, and a cube to drive around with a realtime-shadowed lantern. `--bake` (or B) bakes the scene; `--triangle-ids` uses the fallback path. |
+| `cargo run --example lighting_test` | Every light type, effect, shimmer, a cookie, fog volumes and bounce light, a fluorescent ceiling panel with a fog shaft and soft baked shadows, a wall tube, and a cube to drive around with a realtime-shadowed lantern. `--bake` (or B) bakes the scene; `--triangle-ids` uses the fallback path; `--merge` merges the baked meshes of each material into one mesh (`merge_receivers`) once the bake is applied. |
 | `cargo run --example realtime_shadows` | Orbiting point and spot lights with realtime shadow cubemaps over moving crates; logs the cube faces rendered per frame. `--still` stops everything, so no face renders. |
 | `cargo run --release --example stress_lights -- --bake` | 1000 baked lights among about 1000 pillars; `--realtime` makes them all realtime (and drifting) instead. |
 | `cargo run --example outdoor -- --bake` | A courtyard under a baked soft sun and a baked procedural sky, with a porch, a pergola, trees, a lamp post and two metal balls reflecting the sky; a rolling ball and a spinning crate take the sun's shadows from the sun map and the sky's from the sky probes, and cast theirs through the sun's realtime cascades. Later runs load the bake. `--hdri path.exr` lights it with an HDR image instead, turned so its sun matches the sun light. |

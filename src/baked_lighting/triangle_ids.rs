@@ -22,6 +22,19 @@ pub const ATTRIBUTE_TRIANGLE_ID: MeshVertexAttribute = MeshVertexAttribute::new(
 /// triangle ID it passes to the fragment shader. Bevy's mesh vertex layout uses 0 to 7.
 pub const TRIANGLE_ID_LOCATION: u32 = 8;
 
+/// x: the receiver tag (`MeshTag`) of the source mesh the corner came from, 0 for none; y: the
+/// index of that source's first triangle in this mesh's draw order (0 when the mesh carries
+/// [`ATTRIBUTE_TRIANGLE_ID`]). Set by `merge_receivers` on meshes merged from several baked ones.
+pub const ATTRIBUTE_RECEIVER: MeshVertexAttribute = MeshVertexAttribute::new(
+    "DynlightReceiver",
+    0x3b8d_52e1_a6c7_094f,
+    VertexFormat::Uint32x2,
+);
+
+/// Shader location of [`ATTRIBUTE_RECEIVER`] in `DynLitMaterial`'s vertex shader, and of the
+/// receiver it passes to the fragment shader.
+pub const RECEIVER_LOCATION: u32 = 9;
+
 /// Whether `mesh` carries [`ATTRIBUTE_TRIANGLE_ID`].
 pub fn has_triangle_ids(mesh: &Mesh) -> bool {
     matches!(
@@ -56,19 +69,23 @@ pub fn add_triangle_ids(mesh: &mut Mesh) -> bool {
         .is_ok()
 }
 
-/// Gives the meshes of baked entities triangle IDs when the GPU has no primitive indices, or
-/// when [`TriangleIdSource::VertexAttribute`] asks for them.
+/// Whether baked meshes get triangle IDs: the GPU has no primitive indices, or
+/// [`TriangleIdSource::VertexAttribute`] asks for them.
+pub fn triangle_ids_wanted(settings: &DynamicLightingSettings) -> bool {
+    match settings.triangle_ids {
+        TriangleIdSource::Auto => primitive_index_missing(),
+        TriangleIdSource::VertexAttribute => true,
+    }
+}
+
+/// Gives the meshes of baked entities triangle IDs when [`triangle_ids_wanted`].
 pub(super) fn attach_triangle_ids(
     settings: Res<DynamicLightingSettings>,
     receivers: Query<&Mesh3d, With<ResolvedBakeId>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut skipped: Local<HashSet<AssetId<Mesh>>>,
 ) {
-    let wanted = match settings.triangle_ids {
-        TriangleIdSource::Auto => primitive_index_missing(),
-        TriangleIdSource::VertexAttribute => true,
-    };
-    if !wanted {
+    if !triangle_ids_wanted(&settings) {
         return;
     }
     for mesh in &receivers {

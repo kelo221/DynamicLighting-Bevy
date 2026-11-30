@@ -44,6 +44,31 @@ fn lighting_test_triangle_ids_match_the_overview() {
     );
 }
 
+/// Merging the baked meshes of each material into one keeps every triangle's own baked record,
+/// so the frame is the same as with one draw per mesh.
+#[test]
+#[ignore = "needs a GPU"]
+fn lighting_test_merged_matches_the_overview() {
+    check_against(
+        "lighting_test_merged",
+        "lighting_test_overview",
+        "lighting_test",
+        &["--bake", "--merge", "--camera", OVERVIEW],
+    );
+}
+
+/// The same through the triangle-ID fallback, where the merged mesh is de-indexed.
+#[test]
+#[ignore = "needs a GPU"]
+fn lighting_test_merged_triangle_ids_match_the_overview() {
+    check_against(
+        "lighting_test_merged_triangle_ids",
+        "lighting_test_overview",
+        "lighting_test",
+        &["--bake", "--merge", "--triangle-ids", "--camera", OVERVIEW],
+    );
+}
+
 /// `FeatureSelection::Automatic` must compile every path the scene uses, so the frame is the
 /// same as with every path compiled in.
 #[test]
