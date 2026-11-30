@@ -128,6 +128,41 @@ fn shading_compiles_with_and_without_uvs() {
     }
 }
 
+/// `dynlit.wesl` and `dynlit_vertex.wesl` import Bevy's modules, which naga can't resolve here,
+/// so the lighting they call compiles under every def matrix of the baked path, and the two
+/// shaders are checked to pass the receiver on at the location `RECEIVER_LOCATION` names.
+#[test]
+fn merged_receivers_compile_with_either_primitive_source() {
+    use crate::baked_lighting::RECEIVER_LOCATION;
+    for primitive in ["PRIMITIVE_INDEX", "TRIANGLE_ID"] {
+        for external in [false, true] {
+            let flags = [
+                ("MERGED_RECEIVERS", true),
+                (primitive, true),
+                ("DYNLIGHT_EXTERNAL", external),
+            ];
+            let lighting = compile(LIGHTING.0, &surface_modules(), &flags);
+            assert!(
+                has_function(&lighting, "surface_light"),
+                "{primitive} {external}"
+            );
+            // `shade` is DynLitMaterial's; an external material has no bindings for it.
+            if !external {
+                let shade = compile(SHADE.0, &surface_modules(), &flags);
+                assert!(has_function(&shade, "shade"), "{primitive}");
+            }
+        }
+    }
+    let location = format!("@location({RECEIVER_LOCATION}) @interpolate(flat) receiver: vec2<u32>");
+    for source in [
+        include_str!("shaders/dynlit.wesl"),
+        include_str!("shaders/dynlit_vertex.wesl"),
+    ] {
+        assert!(source.contains(&location), "{location}");
+        assert!(source.contains("MERGED_RECEIVERS"));
+    }
+}
+
 #[test]
 fn material_uniform_layout_matches_wesl() {
     use bevy::render::render_resource::ShaderType;

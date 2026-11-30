@@ -10,7 +10,7 @@ use bevy::render::render_resource::{
 use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
 
-use super::external::{lit_shader_defs, use_triangle_ids};
+use super::mesh_ids::{lit_shader_defs, use_mesh_ids};
 use super::reflection::Reflection;
 use crate::baked_lighting::{BAKED_AUX, BAKED_TRIANGLES};
 use crate::cookies::COOKIE_ARRAY;
@@ -286,13 +286,11 @@ impl Material for DynLitMaterial {
         key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
         descriptor.primitive.cull_mode = key.bind_group_data.cull_mode;
-        let triangle_ids = use_triangle_ids(&pipeline.mesh_pipeline.shader, descriptor, layout)?;
+        let ids = use_mesh_ids(&pipeline.mesh_pipeline.shader, descriptor, layout)?;
         if let Some(fragment) = descriptor.fragment.as_mut() {
-            fragment.shader_defs.extend(lit_shader_defs(
-                triangle_ids,
-                key.bind_group_data.metallic,
-                false,
-            ));
+            fragment
+                .shader_defs
+                .extend(lit_shader_defs(ids, key.bind_group_data.metallic, false));
         }
         Ok(())
     }

@@ -3,7 +3,7 @@
 //!
 //! Shader modules: `dynlight::surface::shaders::{bindings, light_processor, sky_light, lighting,
 //! dynlit}`;
-//! `dynlit_vertex` is the vertex shader of meshes with triangle IDs. [`external`](DynLightBindings)
+//! `dynlit_vertex` is the vertex shader of meshes with triangle IDs or merged receivers. [`external`](DynLightBindings)
 //! lets a material that is not a `DynLitMaterial` use the same lighting. [`mirror`] is a CPU
 //! reference of Metallic shading's per-light specular term.
 
@@ -14,6 +14,7 @@ mod external;
 #[cfg(test)]
 mod external_tests;
 mod material;
+mod mesh_ids;
 pub mod mirror;
 mod pending;
 mod reflection;

@@ -4,7 +4,9 @@
 // Baked data is found by triangle: `TRIANGLE_ID` is set for meshes that carry triangle IDs from
 // `dynlit_vertex.wesl` (the fallback for GPUs without primitive indices), otherwise
 // `PRIMITIVE_INDEX` when the GPU supports `@builtin(primitive_index)`. With neither, baked
-// meshes take the dynamic-geometry path.
+// meshes take the dynamic-geometry path. `MERGED_RECEIVERS` (a mesh merged from several baked
+// ones, with `PRIMITIVE_INDEX` or `TRIANGLE_ID`) takes the tag and the offset of the primitive from
+// the receiver attribute, so each triangle finds its source's record.
 
 import bevy_pbr::render::forward_io::VertexOutput;
 import bevy_pbr::render::mesh_view_bindings::view;
@@ -32,6 +34,7 @@ fn fragment(
     @builtin(front_facing) is_front: bool,
     @if(PRIMITIVE_INDEX) @builtin(primitive_index) primitive_index: u32,
     @if(TRIANGLE_ID) @location(8) @interpolate(flat) triangle_id: u32,
+    @if(MERGED_RECEIVERS) @location(9) @interpolate(flat) receiver: vec2<u32>,
 ) -> @location(0) vec4<f32> {
     var base = material.base_color;
     var emissive = material.emissive.rgb;
@@ -88,6 +91,10 @@ fn fragment(
 @if(TRIANGLE_ID) {
         input.tag = get_tag(in.instance_index);
         input.primitive = triangle_id;
+}
+@if(MERGED_RECEIVERS) {
+        input.tag = receiver.x;
+        input.primitive = input.primitive - receiver.y;
 }
         rgb = shade(rgb, input, uv, view.world_position);
     }

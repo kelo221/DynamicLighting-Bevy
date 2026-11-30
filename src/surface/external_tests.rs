@@ -4,7 +4,8 @@
 
 use std::collections::BTreeSet;
 
-use super::external::{SCENE_BINDING_BASE, SCENE_BINDINGS, external_shader_defs, lit_shader_defs};
+use super::external::{SCENE_BINDING_BASE, SCENE_BINDINGS, external_shader_defs};
+use super::mesh_ids::{MeshIds, lit_shader_defs};
 use super::shader_tests::{LIGHT_PROCESSOR, LIGHTING, SKY_LIGHT, surface_modules};
 use crate::baked_lighting::shader_tests::{BAKED_DATA, TRIANGLES};
 use crate::light_clusters::shader_tests::CLUSTERS;
@@ -138,15 +139,47 @@ fn the_example_material_binds_what_the_wesl_declares() {
 #[test]
 fn external_defs_extend_the_dynlit_defs() {
     let has = |defs: &[bevy::shader::ShaderDefVal], name: &'static str| defs.contains(&name.into());
-    let dynlit = lit_shader_defs(true, true, false);
+    let ids = MeshIds {
+        triangle_ids: true,
+        merged: true,
+    };
+    let dynlit = lit_shader_defs(ids, true, false);
     assert!(has(&dynlit, "TRIANGLE_ID") && has(&dynlit, "METALLIC_SHADING"));
+    assert!(has(&dynlit, "MERGED_RECEIVERS"));
+    assert!(!has(
+        &lit_shader_defs(MeshIds::default(), false, false),
+        "MERGED_RECEIVERS"
+    ));
     assert!(!has(&dynlit, "DYNLIGHT_EXTERNAL"));
     let external = external_shader_defs();
     assert!(has(&external, "DYNLIGHT_EXTERNAL"));
     // The same list as DynLit's without the def (no GPU in tests, so no primitive index).
     let mut without = external.clone();
     without.retain(|def| *def != "DYNLIGHT_EXTERNAL".into());
-    assert_eq!(without, lit_shader_defs(false, false, false));
+    assert_eq!(without, lit_shader_defs(MeshIds::default(), false, false));
+}
+
+/// The module doc's WESL snippet and `dynlit.wesl` read the merged receiver the same way: the
+/// same input, and the same tag and primitive selection after the triangle-ID block.
+#[test]
+fn the_doc_snippet_reads_merged_receivers_like_dynlit() {
+    let docs = include_str!("external.rs");
+    let dynlit = include_str!("shaders/dynlit.wesl");
+    for line in [
+        "@if(MERGED_RECEIVERS) @location(9) @interpolate(flat) receiver: vec2<u32>,",
+        "input.tag = receiver.x;",
+        "input.primitive = input.primitive - receiver.y;",
+    ] {
+        assert!(dynlit.contains(line), "dynlit.wesl lost `{line}`");
+        assert!(docs.contains(line), "the module doc lacks `{line}`");
+    }
+    let merged = |source: &str| source.find("input.tag = receiver.x;");
+    let ids = |source: &str| source.find("input.primitive = triangle_id;");
+    assert!(
+        merged(dynlit) > ids(dynlit),
+        "merged receivers override the triangle ID"
+    );
+    assert!(merged(docs) > ids(docs));
 }
 
 /// The baked path under the def: the triangle and aux buffers the fragment reads by tag and

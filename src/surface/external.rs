@@ -29,7 +29,11 @@
 //!    the `MeshTag` DynLight gives a baked mesh (`get_tag(in.instance_index)`, 0 without bake
 //!    data), the primitive `@builtin(primitive_index)` under `PRIMITIVE_INDEX`, or under
 //!    `TRIANGLE_ID` the flat `@location(8)` input the vertex shader passes on (GPUs without
-//!    primitive indices). With neither def the baked path is off: set both to 0.
+//!    primitive indices). With neither def the baked path is off: set both to 0. Under
+//!    `MERGED_RECEIVERS` (a mesh built by
+//!    [`merge_receivers`](crate::baked_lighting::merge_receivers) from several baked ones) the
+//!    flat `@location(9)` input the vertex shader passes on replaces the tag and offsets the
+//!    primitive, so each triangle finds its own source's record.
 //!
 //! ```wesl
 //! import bevy_pbr::render::mesh_functions::get_tag;
@@ -45,6 +49,7 @@
 //!     @builtin(front_facing) is_front: bool,
 //!     @if(PRIMITIVE_INDEX) @builtin(primitive_index) primitive_index: u32,
 //!     @if(TRIANGLE_ID) @location(8) @interpolate(flat) triangle_id: u32,
+//!     @if(MERGED_RECEIVERS) @location(9) @interpolate(flat) receiver: vec2<u32>,
 //! ) -> @location(0) vec4<f32> {
 //!     var input: SurfaceInput;
 //!     input.world = in.world_position.xyz;
@@ -61,6 +66,10 @@
 //!     @if(TRIANGLE_ID) {
 //!         input.tag = get_tag(in.instance_index);
 //!         input.primitive = triangle_id;
+//!     }
+//!     @if(MERGED_RECEIVERS) {
+//!         input.tag = receiver.x;
+//!         input.primitive = input.primitive - receiver.y;
 //!     }
 //!     // view: unit vector to the camera; f0, roughness, metallic: your surface;
 //!     // specular: false for Lambert diffuse only; sky_reflection: true.
@@ -117,12 +126,12 @@ use super::alpha_mask::sync_alpha_masks;
 use super::bake_albedo::sync_bake_albedos;
 use super::bake_surface::ExternalBakeMaterial;
 use super::material::VERTEX_SHADER;
+use super::mesh_ids::{MeshIds, lit_shader_defs, use_mesh_ids};
 use super::pending::sync_surface_pending;
 use super::shared_arrays::rebind_shared_arrays;
 use super::unbaked::note_unbaked_meshes;
 use crate::baked_lighting::{
-    ATTRIBUTE_TRIANGLE_ID, BAKED_AUX, BAKED_TRIANGLES, BakedReceiver, TRIANGLE_ID_LOCATION,
-    primitive_index_missing, primitive_index_supported,
+    BAKED_AUX, BAKED_TRIANGLES, BakedReceiver, primitive_index_missing, primitive_index_supported,
 };
 use crate::cookies::COOKIE_ARRAY;
 use crate::light::{AREA_LIGHT_LUT, LIGHT_BUFFER};
@@ -196,37 +205,13 @@ impl Default for DynLightBindings {
     }
 }
 
-/// The fragment shader defs of a lit material, shared by `DynLitMaterial::specialize` and
-/// [`external_shader_defs`] so they cannot drift. The quality and the shader features are not
-/// defs: they are constants of the generated `dynlight::shared::shaders::variant` module that
-/// the lighting imports.
-pub(super) fn lit_shader_defs(
-    triangle_ids: bool,
-    metallic: bool,
-    external: bool,
-) -> Vec<ShaderDefVal> {
-    let mut defs = Vec::new();
-    if triangle_ids {
-        defs.push("TRIANGLE_ID".into());
-    } else if primitive_index_supported() {
-        defs.push("PRIMITIVE_INDEX".into());
-    }
-    if metallic {
-        defs.push("METALLIC_SHADING".into());
-    }
-    if external {
-        defs.push("DYNLIGHT_EXTERNAL".into());
-    }
-    defs
-}
-
 /// The shader defs an external material adds to its fragment (`descriptor.fragment`, in
 /// `Material::specialize`): `DYNLIGHT_EXTERNAL`, which moves the scene-wide bindings to 120–132
 /// and drops `DynLitMaterial`'s own, and `PRIMITIVE_INDEX` where the GPU supports
 /// `@builtin(primitive_index)`, as for a `DynLitMaterial`. Prefer [`external_specialize`], which
 /// also handles `TRIANGLE_ID`.
 pub fn external_shader_defs() -> Vec<ShaderDefVal> {
-    lit_shader_defs(false, false, true)
+    lit_shader_defs(MeshIds::default(), false, true)
 }
 
 /// The vertex shader of an external material (`Material::vertex_shader`): DynLit's, which only
@@ -278,39 +263,13 @@ pub fn external_specialize_descriptor(
     descriptor: &mut RenderPipelineDescriptor,
     layout: &MeshVertexBufferLayoutRef,
 ) -> Result<(), SpecializedMeshPipelineError> {
-    let triangle_ids = use_triangle_ids(mesh_vertex_shader, descriptor, layout)?;
+    let ids = use_mesh_ids(mesh_vertex_shader, descriptor, layout)?;
     if let Some(fragment) = descriptor.fragment.as_mut() {
         fragment
             .shader_defs
-            .extend(lit_shader_defs(triangle_ids, false, true));
+            .extend(lit_shader_defs(ids, false, true));
     }
     Ok(())
-}
-
-/// Whether the mesh draws with triangle IDs: adds the attribute to the vertex buffer then, and
-/// otherwise gives the main pass Bevy's vertex shader. The prepass shares `specialize` but keeps
-/// Bevy's prepass vertex shader.
-pub(super) fn use_triangle_ids(
-    mesh_vertex_shader: &Handle<Shader>,
-    descriptor: &mut RenderPipelineDescriptor,
-    layout: &MeshVertexBufferLayoutRef,
-) -> Result<bool, SpecializedMeshPipelineError> {
-    let main_pass = descriptor
-        .vertex
-        .shader_defs
-        .contains(&"MESH_PIPELINE".into());
-    let triangle_ids = main_pass && layout.0.contains(ATTRIBUTE_TRIANGLE_ID);
-    if triangle_ids {
-        let ids = layout
-            .0
-            .get_layout(&[ATTRIBUTE_TRIANGLE_ID.at_shader_location(TRIANGLE_ID_LOCATION)])?;
-        descriptor.vertex.buffers[0]
-            .attributes
-            .extend(ids.attributes);
-    } else if main_pass {
-        descriptor.vertex.shader = mesh_vertex_shader.clone();
-    }
-    Ok(triangle_ids)
 }
 
 /// Does for a material `M` what `SurfacePlugin` does for `DynLitMaterial`, so DynLight sees it:
